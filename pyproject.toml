@@ -1,0 +1,12 @@
+[project]
+name = "mea-app"
+version = "1.0.0"
+description = "Aplicativo da IA Mea"
+requires-python = ">=3.11"
+dependencies = [
+    "flet>=0.25.0",
+]
+
+[tool.flet]
+org = "com.mea"
+product = "Mea IA"
