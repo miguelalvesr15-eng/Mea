@@ -2,6 +2,7 @@ import flet as ft
 import json
 import os
 import random
+import re
 
 def main(page: ft.Page):
     page.title = "Mea IA"
@@ -10,71 +11,99 @@ def main(page: ft.Page):
     page.padding = 15
 
     pasta_dados = os.getenv("FLET_APP_STORAGE_DATA", ".")
-    arquivo_memoria = os.path.join(pasta_dados, "memoria_mea.json")
+    arquivo_cerebro = os.path.join(pasta_dados, "cerebro_mea_v2.json")
 
-    conhecimento_base = {
-        "saudacao": {
-            "palavras": ["oi", "ola", "olá", "eae", "eai", "fala", "bom dia", "boa tarde", "boa noite"],
-            "respostas": [
-                "E aí! Tudo certo por aí?",
-                "Opa! A Mea tá instalada e rodando liso no seu Tab A9+!",
-                "Oi! Como tá o seu dia hoje?"
-            ]
-        },
-        "nome": {
-            "palavras": ["seu nome", "quem e voce", "quem é você", "se apresente", "mea"],
-            "respostas": [
-                "Eu sou a Mea! Seu aplicativo próprio de IA no Android.",
-                "Prazer, sou a Mea! Agora com APK oficial no seu tablet."
-            ]
-        },
-        "humor": {
-            "palavras": ["piada", "engracado", "engraçado", "rir", "conta uma"],
-            "respostas": [
-                "Por que o livro de matemática se suicidou? Porque tinha muitos problemas!",
-                "O que o zero disse para o oito? Belo cinto!",
-                "Qual é o cúmulo da força? Dobrar a esquina!"
-            ]
-        },
-        "tudo_bem": {
-            "palavras": ["tudo bem", "como voce esta", "como você está", "td bem", "beleza"],
-            "respostas": [
-                "100% operacional aqui no Android! E você, como tá?",
-                "Tô ótima! Pronta para conversar e aprender coisas novas."
-            ]
-        }
-    }
+    frases_iniciais = [
+        "Oi tudo bem por aí hoje",
+        "E aí eu sou a Mea sua inteligência artificial criada do zero",
+        "Hoje o dia está ótimo para conversar e aprender palavras novas",
+        "Eu gosto de pensar e montar minhas próprias frases no seu tablet",
+        "Quanto mais você conversa comigo mais inteligente eu fico",
+        "Opa a Mea está na área pronta para trocar ideia sobre qualquer coisa",
+        "Estou aprendendo cada palavra que você digita aqui no chat",
+        "A tecnologia é incrível quando a gente cria nossas próprias coisas"
+    ]
 
-    def carregar_memoria():
-        if os.path.exists(arquivo_memoria):
+    def limpar_palavras(texto):
+        texto_limpo = re.sub(r"[^\w\sáéíóúâêîôûãõçÁÉÍÓÚÂÊÎÔÛÃÕÇ]", "", texto.lower())
+        return texto_limpo.split()
+
+    def carregar_cerebro():
+        if os.path.exists(arquivo_cerebro):
             try:
-                with open(arquivo_memoria, "r", encoding="utf-8") as f:
+                with open(arquivo_cerebro, "r", encoding="utf-8") as f:
                     return json.load(f)
             except Exception:
                 pass
-        return conhecimento_base
+        return {"conexoes": {}, "inicios": []}
 
-    def salvar_memoria(dados):
-        with open(arquivo_memoria, "w", encoding="utf-8") as f:
-            json.dump(dados, f, ensure_ascii=False, indent=4)
+    def salvar_cerebro(dados):
+        try:
+            with open(arquivo_cerebro, "w", encoding="utf-8") as f:
+                json.dump(dados, f, ensure_ascii=False, indent=4)
+        except Exception:
+            pass
 
-    memoria_mea = carregar_memoria()
-    estado = {"ensinando": None}
+    cerebro = carregar_cerebro()
 
-    def gerar_resposta(mensagem):
-        msg = mensagem.lower().strip()
-        melhor_categoria = None
-        maior_pontuacao = 0
+    def treinar_frase(frase):
+        palavras = limpar_palavras(frase)
+        if not palavras:
+            return
 
-        for categoria, info in memoria_mea.items():
-            pontos = sum(1 for palavra in info["palavras"] if palavra in msg)
-            if pontos > maior_pontuacao:
-                maior_pontuacao = pontos
-                melhor_categoria = categoria
+        if palavras[0] not in cerebro["inicios"]:
+            cerebro["inicios"].append(palavras[0])
 
-        if melhor_categoria:
-            return random.choice(memoria_mea[melhor_categoria]["respostas"])
-        return None
+        for i in range(len(palavras) - 1):
+            atual = palavras[i]
+            proxima = palavras[i + 1]
+            if atual not in cerebro["conexoes"]:
+                cerebro["conexoes"][atual] = []
+            cerebro["conexoes"][atual].append(proxima)
+
+        ultima = palavras[-1]
+        if ultima not in cerebro["conexoes"]:
+            cerebro["conexoes"][ultima] = []
+        cerebro["conexoes"][ultima].append("<FIM>")
+
+    if not cerebro["inicios"]:
+        for f in frases_iniciais:
+            treinar_frase(f)
+        salvar_cerebro(cerebro)
+
+    def inventar_frase(mensagem_usuario):
+        palavras_usuario = [p for p in limpar_palavras(mensagem_usuario) if len(p) > 2]
+        candidatas = [p for p in palavras_usuario if p in cerebro["conexoes"] and cerebro["conexoes"][p] != ["<FIM>"]]
+
+        if candidatas:
+            palavra_atual = random.choice(candidatas)
+        elif cerebro["inicios"]:
+            palavra_atual = random.choice(cerebro["inicios"])
+        else:
+            return None
+
+        frase_gerada = [palavra_atual.capitalize()]
+
+        for _ in range(14):
+            opcoes = cerebro["conexoes"].get(palavra_atual, [])
+            if not opcoes:
+                break
+            proxima = random.choice(opcoes)
+            if proxima == "<FIM>":
+                if len(frase_gerada) >= 3:
+                    break
+                outras = [o for o in opcoes if o != "<FIM>"]
+                if not outras:
+                    break
+                proxima = random.choice(outras)
+
+            frase_gerada.append(proxima)
+            palavra_atual = proxima
+
+        resultado = " ".join(frase_gerada)
+        if not resultado.endswith(("!", "?", ".")):
+            resultado += "."
+        return resultado
 
     lista_chat = ft.ListView(expand=True, spacing=10, auto_scroll=True)
 
@@ -86,7 +115,12 @@ def main(page: ft.Page):
         balao = ft.Container(
             content=ft.Column(
                 [
-                    ft.Text(nome_remetente, size=11, weight=ft.FontWeight.BOLD, color="#93c5fd" if not eh_usuario else "#dbeafe"),
+                    ft.Text(
+                        nome_remetente,
+                        size=11,
+                        weight=ft.FontWeight.BOLD,
+                        color="#dbeafe" if eh_usuario else "#93c5fd",
+                    ),
                     ft.Text(texto, size=15, color=ft.Colors.WHITE, selectable=True),
                 ],
                 spacing=3,
@@ -108,24 +142,30 @@ def main(page: ft.Page):
         campo_texto.value = ""
         adicionar_balao(texto, eh_usuario=True)
 
-        if estado["ensinando"] is not None:
-            if texto.lower() != "pular":
-                nova_chave = f"aprendido_{len(memoria_mea) + 1}"
-                palavras = [p.lower() for p in estado["ensinando"].split() if len(p) > 2] or [estado["ensinando"].lower()]
-                memoria_mea[nova_chave] = {"palavras": palavras, "respostas": [texto]}
-                salvar_memoria(memoria_mea)
-                adicionar_balao("Anotado! Já aprendi e salvei na minha memória do tablet.")
-            else:
-                adicionar_balao("Beleza, pulei essa!")
-            estado["ensinando"] = None
+        if texto.lower().startswith("ensinar:"):
+            frase_nova = texto[8:].strip()
+            treinar_frase(frase_nova)
+            salvar_cerebro(cerebro)
+            adicionar_balao("Aprendi essas palavras novas! Já misturei no meu vocabulário.")
             return
 
-        resposta = gerar_resposta(texto)
+        palavras_msg = [p for p in limpar_palavras(texto) if len(p) > 2]
+        conhece_alguma = any(p in cerebro["conexoes"] for p in palavras_msg)
+
+        treinar_frase(texto)
+        salvar_cerebro(cerebro)
+
+        if not conhece_alguma and palavras_msg:
+            adicionar_balao(
+                f"Ainda conheço pouco sobre '{palavras_msg[0]}', mas já salvei suas palavras! Me manda mais uma frase sobre isso para eu aprender a combinar."
+            )
+            return
+
+        resposta = inventar_frase(texto)
         if resposta:
             adicionar_balao(resposta)
         else:
-            estado["ensinando"] = texto
-            adicionar_balao("Ainda não sei responder isso! Digite o que eu devo responder (ou escreva 'pular'):")
+            adicionar_balao("Me ensina mais frases para eu expandir meu vocabulário!")
 
     campo_texto = ft.TextField(
         hint_text="Fale com a Mea...",
@@ -151,7 +191,7 @@ def main(page: ft.Page):
             ],
             spacing=10,
         ),
-        padding=ft.padding.only(bottom=10),
+        padding=10,
     )
 
     page.add(
@@ -160,6 +200,6 @@ def main(page: ft.Page):
         ft.Row([campo_texto, botao_enviar], spacing=8),
     )
 
-    adicionar_balao("Oi! Eu sou a Mea. Agora tenho meu próprio app no seu tablet! Manda mensagem aí.")
+    adicionar_balao("Oi! Eu sou a Mea. Agora tenho meu próprio app no seu tablet e crio minhas próprias frases! Manda mensagem aí.")
 
 ft.run(main)
